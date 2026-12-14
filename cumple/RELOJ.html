@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reloj de palabras de amor</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@700&display=swap" rel="stylesheet">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    overflow:hidden; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3vh;
+    background:#16062a; color:#fff4ea; font-family:'Cormorant Garamond',Georgia,serif;
+  }
+  /* Luz de fondo */
+  body::before{
+    content:""; position:fixed; inset:0; pointer-events:none;
+    background:radial-gradient(circle at 50% 46%,rgba(214,170,255,.75) 0,rgba(138,70,210,.55) 28%,rgba(60,20,110,.25) 50%,transparent 70%);
+    animation:luz 5s ease-in-out infinite;
+  }
+  @keyframes luz{50%{opacity:.7}}
+
+  #reloj{
+    --t:min(94vw,80vh);
+    position:relative; width:var(--t); height:var(--t); flex:none;
+    transform-origin:50% 0; cursor:pointer; border-radius:50%;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .capa,.capa canvas,.numero{position:absolute}
+  .capa,.capa canvas{inset:0; width:100%; height:100%}
+  .numero{
+    width:calc(var(--t) * .14); height:calc(var(--t) * .1);
+    display:flex; align-items:center; justify-content:center;
+    font-size:calc(var(--t) * .07); font-weight:700;
+  }
+  #doce{font-size:calc(var(--t) * .085); color:#f2c879}
+  #doce{transition:color .4s, text-shadow .4s}
+  #doce.luz{color:#fff; text-shadow:0 0 10px #fff, 0 0 25px #f2c879, 0 0 50px #f2c879, 0 0 80px #ffb84d}
+  .giro{animation:girar 120s linear infinite; will-change:transform}
+  .inverso{animation-direction:reverse; animation-duration:90s}
+  @keyframes girar{to{transform:rotate(360deg)}}
+
+  #aviso{
+    position:relative; z-index:2; font-size:clamp(20px,5vw,30px); text-align:center; padding:0 16px;
+    text-shadow:0 0 14px #c99bff, 0 2px 6px #000; opacity:0;
+  }
+  #aviso.visible{animation:aviso 2s ease-in-out infinite}
+  @keyframes aviso{
+    0%,100%{opacity:.65; transform:scale(1)}
+    50%{opacity:1; transform:scale(1.08)}
+  }
+  #destello{
+    position:fixed; inset:0; z-index:3; opacity:0; pointer-events:none;
+    background:radial-gradient(circle,#fff 0,#d6aaff 40%,#4a1a7a 100%);
+  }
+</style>
+</head>
+<body>
+
+<div id="reloj" role="button" tabindex="0" aria-label="Toca el reloj para continuar"></div>
+<div id="aviso">Toca el reloj</div>
+<div id="destello"></div>
+
+<script>
+// Escribe aquí el nombre de tu otro archivo HTML
+const DESTINO = 'INICIO.html';
+
+const reloj = document.getElementById('reloj');
+const aviso = document.getElementById('aviso');
+const destello = document.getElementById('destello');
+const LADO = Math.min(1600, Math.round(Math.min(innerWidth, innerHeight) * (devicePixelRatio || 1) * 1.3));
+const COLORES = {oro:'#f2c879', rosa:'#ff8fab', marfil:'#fff4ea'};
+
+// Cada capa se dibuja una sola vez; después solo se mueve
+function capa(retraso, giroInicial){
+  const div = document.createElement('div');
+  div.className = 'capa';
+  const lienzo = document.createElement('canvas');
+  lienzo.width = lienzo.height = LADO;
+  const ctx = lienzo.getContext('2d');
+  ctx.setTransform(LADO/1000, 0, 0, LADO/1000, LADO/2, LADO/2);
+  ctx.textBaseline = 'middle';
+  div.appendChild(lienzo);
+  reloj.appendChild(div);
+  entrar(div, retraso, `rotate(${giroInicial}deg) scale(1.7)`);
+  return {div, lienzo, ctx};
+}
+
+function entrar(el, retraso, desde){
+  el.animate([{opacity:0, transform:desde}, {opacity:1, transform:'none'}],
+    {duration:1600, delay:retraso, easing:'cubic-bezier(.2,.8,.2,1)', fill:'backwards'});
+}
+
+// Círculo de letras apretadas
+function aro(ctx, radio, frase, color, tam){
+  ctx.font = `700 ${tam}px 'Cormorant Garamond', Georgia, serif`;
+  ctx.fillStyle = color;
+  ctx.textAlign = 'center';
+  const vuelta = 2 * Math.PI * radio;
+  const letras = [], anchos = [];
+  let total = 0;
+  while (total < vuelta * 1.25){
+    const l = frase[letras.length % frase.length];
+    const w = ctx.measureText(l).width;
+    letras.push(l); anchos.push(w); total += w;
+  }
+  const escala = vuelta / total;
+  let recorrido = 0;
+  letras.forEach((l, i) => {
+    ctx.save();
+    ctx.rotate((recorrido + anchos[i]/2) * escala / radio);
+    ctx.translate(0, -radio);
+    ctx.scale(escala, 1);
+    ctx.fillText(l, 0, 0);
+    ctx.restore();
+    recorrido += anchos[i];
+  });
+}
+
+function manecilla(frase, largo, tam, color, retraso){
+  const c = capa(retraso, 0);
+  c.ctx.font = `700 ${tam}px 'Cormorant Garamond', Georgia, serif`;
+  c.ctx.fillStyle = color;
+  c.ctx.shadowColor = '#000';
+  c.ctx.shadowBlur = 8;
+  c.ctx.rotate(-Math.PI/2);
+  c.ctx.fillText(frase, -30, 0, largo);
+  return c.lienzo;
+}
+
+function construir(){
+  // Cuerpo grueso: dos capas que giran en sentidos opuestos
+  const a = capa(0, -90), b = capa(300, 90);
+  aro(a.ctx, 482, 'Feliz cumpleaños', COLORES.oro, 31);
+  aro(b.ctx, 456, 'EresMuyEspecial', COLORES.rosa, 31);
+  aro(a.ctx, 430, 'GraciasPorExistir', COLORES.marfil, 31);
+  aro(b.ctx, 404, 'FelicidadesFelizDia', COLORES.rosa, 31);
+  aro(a.ctx, 378, '14DeDiciembre', COLORES.oro, 31);
+  aro(b.ctx, 200, 'HappyBirthday', COLORES.rosa, 27);
+  aro(a.ctx, 80, 'Eternamente', COLORES.oro, 27);
+  a.lienzo.className = 'giro';
+  b.lienzo.className = 'giro inverso';
+
+  const marcas = capa(800, -45);
+  marcas.ctx.fillStyle = COLORES.rosa;
+  for (let i = 0; i < 60; i++){
+    const g = i * Math.PI / 30;
+    marcas.ctx.beginPath();
+    marcas.ctx.arc(350*Math.sin(g), -350*Math.cos(g), i % 5 ? 2.5 : 6, 0, 2*Math.PI);
+    marcas.ctx.fill();
+  }
+
+  [12,1,2,3,4,5,6,7,8,9,10,11].forEach((n, i) => {
+    const g = i * Math.PI / 6;
+    const el = document.createElement('div');
+    el.className = 'numero';
+    el.textContent = n;
+    el.style.left = `calc(${50 + 29*Math.sin(g)}% - var(--t) * .07)`;
+    el.style.top  = `calc(${50 - 29*Math.cos(g)}% - var(--t) * .05)`;
+    if (n === 12) el.id = 'doce';
+    reloj.appendChild(el);
+    entrar(el, 1200 + i*150, `translateY(${-60 + Math.random()*120}px) scale(2.5)`);
+  });
+
+  const hora = manecilla('MiCorazón ➤', 180, 46, COLORES.oro, 3000);
+  const minuto = manecilla('Infinitamente ➤', 275, 36, COLORES.marfil, 3200);
+  const segundo = manecilla('SiempreTúSiempreTú', 320, 20, COLORES.rosa, 3400);
+
+  const centro = capa(3600, 0).ctx;
+  centro.fillStyle = COLORES.rosa;
+  centro.beginPath();
+  centro.arc(0, 0, 20, 0, 2*Math.PI);
+  centro.fill();
+
+  // De las 11:55 a las 12:00 con acercamiento
+  const opciones = {duration:10000, delay:4800, easing:'ease-in-out', fill:'both'};
+  const girar = (el, de, a) => el.animate([{transform:`rotate(${de}deg)`}, {transform:`rotate(${a}deg)`}], opciones);
+  girar(hora, -2.5, 0);
+  girar(minuto, -30, 0);
+  girar(segundo, 0, 360);
+  reloj.animate([{transform:'scale(1)'}, {transform:'scale(1.4)'}], opciones)
+    .finished.then(() => {
+      // Justo a las 12: se ilumina el número y aparece el mensaje
+      const doce = document.getElementById('doce');
+      doce.classList.add('luz');
+      doce.animate([{scale:1}, {scale:1.25}, {scale:1}], {duration:1200, iterations:Infinity});
+      aviso.classList.add('visible');
+      listo = true;
+    });
+
+}
+
+// Animación al tocar y cambio de página
+let listo = false, saliendo = false;
+function tocar(){
+  if (!listo || saliendo) return;
+  saliendo = true;
+  aviso.style.visibility = 'hidden';
+  document.getElementById('doce').animate(
+    [{scale:1}, {scale:1.9, textShadow:'0 0 20px #fff, 0 0 60px #fff, 0 0 120px #f2c879'}],
+    {duration:700, fill:'forwards'});
+  reloj.animate([{scale:1, opacity:1}, {scale:2.2, opacity:0}],
+    {duration:1300, delay:600, easing:'ease-in', fill:'forwards'});
+  destello.animate([{opacity:0}, {opacity:1}], {duration:800, delay:1200, fill:'forwards'})
+    .finished.then(() => location.href = DESTINO);
+}
+reloj.addEventListener('click', tocar);
+reloj.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') tocar(); });
+addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+
+// Espera la letra (máximo 1.5 s) antes de dibujar
+Promise.race([
+  document.fonts.load("700 30px 'Cormorant Garamond'"),
+  new Promise(r => setTimeout(r, 1500))
+]).catch(() => {}).then(construir);
+</script>
+</body>
+</html>

@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16151d">
+<title>Tres imágenes</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center;
+    background: #16151d; font-family: Georgia, "Times New Roman", serif; overflow-x: hidden; -webkit-tap-highlight-color: transparent; }
+
+  .fondo { position: fixed; inset: 0; z-index: -1; background: #16151d; }
+  .fondo div { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transition: opacity 1s ease; }
+  .fondo div.activo { opacity: 1; }
+  .fondo::after { content: ""; position: absolute; inset: 0; background: rgba(16,15,22,.55); transition: background .7s; }
+  body.eligiendo .fondo::after { background: rgba(6,5,10,.85); }
+
+  .fila { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: clamp(24px,7vw,90px); width: 100%;
+    padding: calc(env(safe-area-inset-top,0px) + 60px) 20px calc(env(safe-area-inset-bottom,0px) + 32px); }
+  .item { position: relative; background: none; border: 0; padding: 12px; cursor: pointer; border-radius: 20px;
+    touch-action: manipulation; transition: opacity .5s, transform .6s, filter .5s; }
+  .morado { --color: #8b5cf6; }  .verde { --color: #22c55e; }  .naranja { --color: #f97316; }
+  .item::before { content: ""; position: absolute; inset: -20px; border-radius: 50%;
+    background: radial-gradient(circle, var(--color) 0%, transparent 70%); opacity: 0; filter: blur(14px); transition: opacity .35s; }
+  .item img { position: relative; z-index: 1; display: block; width: min(260px,26vw,60vh); aspect-ratio: 1; height: auto;
+    object-fit: contain; -webkit-user-drag: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .item:focus-visible { outline: 2px solid var(--color); outline-offset: 6px; }
+  .item:focus-visible::before { opacity: .5; }
+  @media (hover: hover) {
+    .item:hover::before { opacity: .5; }
+    .item:hover img { animation: saltar .6s ease; }
+  }
+  .item:active img { transform: scale(.92); }
+  @keyframes saltar {
+    20% { transform: translateY(-24px) rotate(-5deg); }
+    40% { transform: translateY(-24px) rotate(5deg); }
+    60% { transform: translateY(-10px) rotate(-3deg); }
+    80% { transform: rotate(2deg); }
+  }
+
+  body.eligiendo { pointer-events: none; }
+  body.eligiendo .item:not(.elegido) { opacity: 0; transform: scale(.5); filter: blur(6px); }
+  .item.elegido { z-index: 20; }
+  .item.elegido::before { opacity: .95; transform: scale(1.6); transition: opacity .3s, transform 1s; }
+  .item.elegido img { animation: sorpresa 1.05s cubic-bezier(.4,0,.3,1) forwards; }
+  @keyframes sorpresa {
+    16%  { transform: perspective(700px) scale(1.18,.8); }
+    42%  { transform: perspective(700px) translateY(-46px) scale(1.3) rotateY(200deg); }
+    68%  { transform: perspective(700px) translateY(-24px) scale(1.55) rotateY(380deg); filter: brightness(1.4); }
+    100% { transform: perspective(700px) scale(.04) rotateY(900deg); filter: brightness(3); opacity: 0; }
+  }
+  .fx { position: fixed; z-index: 30; pointer-events: none; }
+
+  @media (max-width: 700px) and (orientation: portrait) {
+    .fila { flex-direction: column; gap: 22px; }
+    .item img { width: min(220px,58vw,22vh); }
+  }
+  @media (orientation: landscape) and (max-height: 500px) {
+    .fila { flex-wrap: nowrap; gap: 4vw; padding-top: 24px; padding-bottom: 16px; }
+    .item img { width: min(30vw,62vh); }
+  }
+
+  .volver { position: fixed; z-index: 10; top: calc(env(safe-area-inset-top,0px) + 14px); left: 14px; width: 44px; height: 44px;
+    border-radius: 50%; display: grid; place-items: center; color: #fff1dc; background: rgba(18,11,46,.6); border: 1px solid #fff4; }
+  .volver svg { width: 20px; height: 20px; fill: currentColor; }
+
+  /* ---------- Ventana de la carta ---------- */
+  dialog { --pie: clamp(52px, 12vh, 96px); margin: auto; border: 0; padding: 0; background: transparent; color: #fff1dc;
+    width: fit-content; max-width: 94vw; max-height: 94vh; max-height: 94dvh; overflow-y: auto; }
+  dialog[open] { animation: abrir .45s cubic-bezier(.2,.8,.3,1.2); }
+  dialog::backdrop { background: rgba(6,5,10,.8); }
+  @keyframes abrir { from { opacity: 0; transform: scale(.7) translateY(30px); } }
+
+  .carta { --r: .75; position: relative; box-sizing: content-box; aspect-ratio: var(--r); border-radius: 8px;
+    width: min(800px, 94vw - 16px, (94vh - 16px - var(--pie)) * var(--r)); width: min(800px, 94vw - 16px, (94dvh - 16px - var(--pie)) * var(--r));
+    border: 8px solid #fff8ea; background: #6b5b73 center / cover; }
+  .carta .mensaje { position: absolute; inset: 0; display: flex; overflow-y: auto; padding: 60px 24px 24px;
+    font: 500 clamp(24px,6vw,30px)/1.3 Caveat, cursive; text-align: center; background: rgba(10,8,20,.35); color: #fff; text-shadow: 0 1px 6px #000; }
+  .mensaje p { margin: auto; white-space: pre-line; overflow-wrap: anywhere; }
+  .carta.oscura .mensaje { color: #231a2e; background: rgba(255,248,234,.6); text-shadow: none; }
+
+  /* Muñequitos: van en la esquina, debajo de la carta, para no taparla */
+  .munecos { display: flex; justify-content: flex-end; align-items: flex-end; gap: 6px; height: var(--pie); padding-top: 6px; pointer-events: none; }
+  .munecos img { height: 100%; width: auto; max-width: 48%; object-fit: contain; }
+
+  .cerrar { position: absolute; z-index: 1; top: 8px; right: 8px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid #fff5;
+    background: rgba(18,11,46,.6); color: #fff; font: 20px/1 Arial, sans-serif; cursor: pointer; }
+  .cerrar:focus-visible { outline: 2px solid #ffb347; outline-offset: 2px; }
+
+  @media (prefers-reduced-motion: reduce) { .item:hover img, dialog[open] { animation: none; } }
+</style>
+</head>
+<body>
+  <a class="volver" href="INICIO.html" aria-label="Volver al inicio" title="Inicio">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+  </a>
+  <div class="fondo" id="fondo" aria-hidden="true"></div>
+
+  <main class="fila">
+    <button class="item morado" aria-label="Abrir carta 1"><img src="imagenes/1.png" alt="" draggable="false"></button>
+    <button class="item verde" aria-label="Abrir carta 2"><img src="imagenes/4.png" alt="" draggable="false"></button>
+    <button class="item naranja" aria-label="Abrir carta 3"><img src="imagenes/3.png" alt="" draggable="false"></button>
+  </main>
+
+  <dialog id="ventana" aria-label="Carta">
+    <div class="carta" id="carta">
+      <button type="button" class="cerrar" id="cerrar" aria-label="Cerrar carta">✕</button>
+      <div class="mensaje"><p id="texto"></p></div>
+    </div>
+    <div class="munecos" id="munecos" aria-hidden="true"><img alt=""><img alt=""></div>
+  </dialog>
+
+<script>
+  // ===================== EDITA AQUÍ TUS CARTAS =====================
+  // fondo: la imagen de la carta
+  // letraOscura: true = letra oscura, false = letra blanca
+  // texto: escribe entre las comillas ` `. Los saltos de línea se respetan.
+  // munecos: los dos muñequitos animados de la esquina
+  const cartas = [
+    { // Carta 1 (icono morado)
+      fondo: "cartas/1.jpeg",
+      letraOscura: false,
+      munecos: ["3_rosa_bufanda", "4_amarillo_tridente"],
+    },
+    { // Carta 2 (icono verde)
+      fondo: "cartas/2.jpeg",
+      letraOscura: false,
+      munecos: ["2_blanco_mono", "1_rosa_gorra"],
+    },
+    { // Carta 3 (icono naranja)
+      fondo: "cartas/3.png",
+      letraOscura: false,
+      munecos: ["1_rosa_gorra", "5_negro_gorra"],
+    }
+  ];
+  // =================================================================
+
+  const $ = id => document.getElementById(id);
+
+  // Fondo de la página
+  const capas = ["555", "111", "222", "444"].map((n, i) => {
+    const capa = document.createElement("div");
+    capa.style.backgroundImage = `url("imagenes/${n}.jpeg")`;
+    if (!i) capa.className = "activo";
+    $("fondo").appendChild(capa);
+    return capa;
+  });
+  let actual = 0;
+  setInterval(() => {
+    capas[actual].classList.remove("activo");
+    actual = (actual + 1) % capas.length;
+    capas[actual].classList.add("activo");
+  }, 3000);
+
+  // ---------- Ventana de la carta ----------
+  $("cerrar").onclick = () => $("ventana").close();
+
+  const abrirCarta = i => {
+    const c = cartas[i];
+    $("texto").textContent = c.texto || "";
+    $("carta").classList.toggle("oscura", c.letraOscura);
+    $("munecos").querySelectorAll("img").forEach((m, j) => m.src = `imagenes/${c.munecos[j]}_animado.gif`);
+
+    // La carta toma la forma de la imagen
+    const img = new Image();
+    const mostrar = () => {
+      $("carta").style.setProperty("--r", img.naturalWidth ? img.naturalWidth / img.naturalHeight : .75);
+      $("carta").style.backgroundImage = `url("${c.fondo}")`;
+      if (!$("ventana").open) $("ventana").showModal();
+      document.querySelector(".mensaje").scrollTop = 0;
+    };
+    img.onload = img.onerror = mostrar;
+    img.src = c.fondo;
+  };
+
+  // ---------- Efecto sorpresa ----------
+  const sorprender = (boton, i) => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return abrirCarta(i);
+    const r = boton.querySelector("img").getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const color = getComputedStyle(boton).getPropertyValue("--color");
+    const extras = [];
+    document.body.classList.add("eligiendo");
+    boton.classList.add("elegido");
+
+    for (let j = 0; j < 26; j++) {
+      const a = j / 26 * Math.PI * 2, d = r.width * (.9 + Math.random() * 1.4), t = 5 + Math.random() * 9;
+      const p = document.createElement("div");
+      p.className = "fx";
+      p.style.cssText = `left:${cx}px;top:${cy}px;width:${t}px;height:${t}px;border-radius:50%;background:${j % 2 ? "#fff" : color};box-shadow:0 0 10px ${color};opacity:0`;
+      document.body.appendChild(p); extras.push(p);
+      p.animate(
+        [{ transform: "scale(.2)", opacity: 1 },
+         { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d}px) scale(0)`, opacity: 1 }],
+        { duration: 800, delay: 420, easing: "cubic-bezier(.1,.7,.3,1)" });
+    }
+
+    setTimeout(() => {
+      extras.forEach(e => e.remove());
+      document.body.classList.remove("eligiendo");
+      boton.classList.remove("elegido");
+      abrirCarta(i);
+    }, 1250);
+  };
+
+  document.querySelectorAll(".item").forEach((boton, i) => {
+    boton.onclick = () => {
+      if (!document.body.classList.contains("eligiendo")) sorprender(boton, i);
+    };
+  });
+</script>
+</body>
+</html>

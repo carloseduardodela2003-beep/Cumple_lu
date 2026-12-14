@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reproductor</title>
+<style>
+  :root{--noche:#120b2e;--violeta:#3b1d6e;--magenta:#ff4f8b;--ambar:#ffb347;--crema:#fff1dc;--texto-suave:rgba(255,241,220,.38)}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;background:var(--noche);color:var(--crema);overflow:hidden}
+
+  /* ---------- FONDO DE ESTRELLAS ---------- */
+  .fondo{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:radial-gradient(ellipse at bottom,#1b2735 0%,#090a0f 100%)}
+  .fondo div{position:absolute;top:0;left:0;background:transparent;animation:animStar linear infinite}
+  .fondo div::after{content:"";position:absolute;top:2000px;left:0;width:inherit;height:inherit;background:transparent}
+  #stars {width:1px;height:1px;box-shadow:var(--s1);animation-duration:50s}
+  #stars::after {box-shadow:var(--s1)}
+  #stars2{width:2px;height:2px;box-shadow:var(--s2);animation-duration:100s}
+  #stars2::after{box-shadow:var(--s2)}
+  #stars3{width:3px;height:3px;box-shadow:var(--s3);animation-duration:150s}
+  #stars3::after{box-shadow:var(--s3)}
+  @keyframes animStar{from{transform:translateY(0)}to{transform:translateY(-2000px)}}
+
+  .pantalla{display:grid;grid-template-columns:1fr 1fr;height:100vh;position:relative;z-index:1}
+
+  /* ---------- LADO IZQUIERDO ---------- */
+  .izq{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.1rem;padding:2rem;
+    background:radial-gradient(120% 80% at 50% 0%,rgba(255,79,139,.28),transparent 60%),linear-gradient(180deg,rgba(59,29,110,.35),transparent)}
+  .izq-contenido{width:min(100%,480px);display:flex;flex-direction:column;gap:1rem}
+  .portada{width:100%;max-width:min(100%,50vh);aspect-ratio:1;align-self:center;border-radius:10px;position:relative;overflow:hidden;
+    background:linear-gradient(180deg,#2a1260 0%,#c2306f 55%,var(--ambar) 100%);
+    background-size:cover;background-position:center;background-repeat:no-repeat;
+    box-shadow:0 30px 60px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08);transition:transform .6s ease}
+  .portada.sonando{transform:scale(1.025)}
+  .portada::before{ /* sol */
+    content:"";position:absolute;left:50%;bottom:22%;width:46%;aspect-ratio:1;transform:translateX(-50%);border-radius:50%;
+    background:linear-gradient(180deg,#fff1dc,#ffb347 60%,#ff4f8b)}
+  .portada::after{ /* ciudad */
+    content:"";position:absolute;inset:auto 0 0 0;height:30%;
+    background:
+      linear-gradient(var(--noche),var(--noche)) 6% 100%/10% 70% no-repeat,
+      linear-gradient(var(--noche),var(--noche)) 18% 100%/8% 45% no-repeat,
+      linear-gradient(var(--noche),var(--noche)) 29% 100%/12% 90% no-repeat,
+      linear-gradient(var(--noche),var(--noche)) 44% 100%/9% 55% no-repeat,
+      linear-gradient(var(--noche),var(--noche)) 56% 100%/13% 80% no-repeat,
+      linear-gradient(var(--noche),var(--noche)) 72% 100%/9% 50% no-repeat,
+      linear-gradient(var(--noche),var(--noche)) 84% 100%/11% 75% no-repeat,
+      linear-gradient(var(--noche),var(--noche)) 100% 100%/8% 40% no-repeat,
+      var(--noche);
+    clip-path:polygon(0 35%,100% 35%,100% 100%,0 100%)}
+  .portada.con-imagen::before,.portada.con-imagen::after{display:none}
+  .datos h2{font-size:1.5rem;line-height:1.2}
+  .datos p{color:var(--ambar);margin-top:.2rem}
+  .datos small{display:block;margin-top:.3rem;font-size:.75rem;letter-spacing:.08em;color:var(--texto-suave)}
+
+  /* Barras de audio */
+  .barras{display:flex;align-items:flex-end;gap:3px;height:64px}
+  .barras i{flex:1;height:6%;border-radius:2px 2px 0 0;background:linear-gradient(180deg,var(--magenta),var(--ambar));transform-origin:bottom}
+
+  /* Progreso */
+  .progreso{display:flex;align-items:center;gap:.7rem;font-size:.8rem;font-variant-numeric:tabular-nums}
+  .pista{flex:1;height:6px;border-radius:3px;background:rgba(255,241,220,.2);cursor:pointer;position:relative}
+  .pista span{position:absolute;inset:0 auto 0 0;width:0;border-radius:3px;background:var(--crema)}
+  .pista:hover span{background:var(--magenta)}
+
+  /* Controles */
+  .controles{display:flex;justify-content:center;align-items:center;gap:1.1rem}
+  button{background:none;border:0;color:var(--crema);cursor:pointer;display:grid;place-items:center;border-radius:50%;transition:transform .15s,color .15s}
+  button:hover{color:var(--ambar);transform:scale(1.1)}
+  button:focus-visible{outline:2px solid var(--ambar);outline-offset:4px}
+  button svg{width:28px;height:28px;fill:currentColor}
+  .sec svg{width:22px;height:22px;opacity:.8}
+  #play{width:62px;height:62px;background:var(--crema);color:var(--noche)}
+  #play:hover{background:var(--ambar);color:var(--noche)}
+  #play svg{width:30px;height:30px}
+  #play .ico-pausa{display:none}
+  .reproduciendo #play .ico-play{display:none}
+  .reproduciendo #play .ico-pausa{display:block}
+
+  /* ---------- LADO DERECHO ---------- */
+  .der{display:flex;flex-direction:column;min-height:0;
+    padding:clamp(1.5rem,4vw,3.5rem) clamp(1.5rem,4vw,4rem) 0;
+    background:linear-gradient(160deg,rgba(27,16,64,.55),rgba(18,11,46,.15) 70%)}
+  .der h1{font-family:Impact,"Arial Narrow Bold","Arial Black",sans-serif;font-weight:400;font-size:clamp(2.4rem,5.4vw,5rem);
+    line-height:1;text-transform:uppercase;letter-spacing:.02em;
+    background:linear-gradient(90deg,var(--crema),var(--ambar) 60%,var(--magenta));
+    -webkit-background-clip:text;background-clip:text;color:transparent;padding-bottom:1.2rem}
+  .letra{flex:1;min-height:0;overflow-y:auto;position:relative;scrollbar-width:none;padding:30vh 0;
+    -webkit-mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent);
+            mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent)}
+  .letra::-webkit-scrollbar{display:none}
+  .letra p{font-size:clamp(1.4rem,2.6vw,2.2rem);font-weight:700;line-height:1.25;padding:.45rem 0;color:var(--texto-suave);
+    cursor:pointer;transition:color .35s,transform .35s;transform-origin:left center}
+  .letra p:hover{color:rgba(255,241,220,.7)}
+  .letra p.activa{color:var(--crema);transform:scale(1.04)}
+  .letra p.pasada{color:rgba(255,241,220,.2)}
+
+  /* ---------- MÓVIL ---------- */
+  @media (max-width:800px){
+    body{overflow:auto}
+    .pantalla{grid-template-columns:1fr;height:auto}
+    .izq{padding:1.5rem 1rem}
+    .portada{max-width:75vw}
+    .der{height:90vh}
+  }
+  @media (prefers-reduced-motion:reduce){.portada,.letra p{transition:none}}
+
+  /* ---------- Botón discreto para volver al inicio ---------- */
+  .volver{position:fixed;z-index:50;top:calc(env(safe-area-inset-top,0px) + 14px);left:14px;width:40px;height:40px;border-radius:50%;
+    display:grid;place-items:center;text-decoration:none;color:#fff1dc;background:rgba(18,11,46,.45);border:1px solid rgba(255,255,255,.25);
+    -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:.55;transition:opacity .2s,transform .2s,background .2s}
+  .volver:hover,.volver:focus-visible{opacity:1;transform:scale(1.08);background:rgba(18,11,46,.75)}
+  .volver:focus-visible{outline:2px solid #ffb347;outline-offset:3px}
+  .volver svg{width:20px;height:20px;fill:currentColor}
+
+  /* ---------- CELULAR EN HORIZONTAL ---------- */
+  html{background:var(--noche)}
+  /* Si el teléfono está en vertical, se gira toda la página */
+  html.girado{overflow:hidden}
+  html.girado body{position:fixed;top:0;left:var(--corto);width:var(--largo);height:var(--corto);
+    overflow:hidden;transform-origin:top left;transform:rotate(90deg)}
+  html.movil body{overflow:hidden}
+  html.movil .pantalla{grid-template-columns:minmax(0,42%) minmax(0,1fr);height:var(--corto)}
+  html.movil .izq{padding:.5rem .8rem .5rem 1.6rem;min-height:0;overflow:hidden}
+  html.movil .izq-contenido{gap:.35rem}
+  html.movil .portada{width:calc(var(--corto) * .34);max-width:100%}
+  html.movil .datos{text-align:center}
+  html.movil .datos h2{font-size:1rem}
+  html.movil .datos p{font-size:.8rem;margin:0}
+  html.movil .datos small{font-size:.65rem;margin:0}
+  html.movil .barras{height:22px;gap:2px}
+  html.movil .progreso{font-size:.7rem}
+  html.movil .controles{gap:.8rem}
+  html.movil #play{width:44px;height:44px}
+  html.movil .controles svg{width:22px;height:22px}
+  html.movil .der{height:var(--corto);padding:.7rem 1.4rem 0 1rem}
+  html.movil .der h1{font-size:calc(var(--corto) * .09);padding-bottom:.3rem}
+  html.movil .letra{padding:calc(var(--corto) * .28) 0}
+  html.movil .letra p{font-size:clamp(1rem,calc(var(--corto) * .055),1.5rem);padding:.3rem 0}
+  html.movil .volver{width:32px;height:32px;top:8px;left:10px}
+</style>
+</head>
+<body>
+<a class="volver" href="INICIO.html" aria-label="Volver al inicio" title="Inicio">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+</a>
+
+<script>
+const esMovil = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600;
+function acomodar() {
+  const r = document.documentElement;
+  r.classList.toggle("movil", esMovil);
+  r.classList.toggle("girado", esMovil && innerHeight > innerWidth);
+  r.style.setProperty("--largo", Math.max(innerWidth, innerHeight) + "px");
+  r.style.setProperty("--corto", Math.min(innerWidth, innerHeight) + "px");
+}
+acomodar();
+addEventListener("resize", acomodar);
+</script>
+
+<!-- Fondo de estrellas -->
+<div class="fondo" id="fondo"><div id="stars"></div><div id="stars2"></div><div id="stars3"></div></div>
+
+<main class="pantalla" id="app">
+  <!-- IZQUIERDA: portada, datos, barras y controles -->
+  <section class="izq">
+    <div class="izq-contenido">
+      <div class="portada" id="portada" role="img" aria-label="Portada del álbum"></div>
+      <div class="datos">
+        <h2 id="tituloMini"></h2>
+        <p id="artista"></p>
+        <small id="contador"></small>
+      </div>
+      <div class="barras" id="barras" aria-hidden="true"></div>
+      <div class="progreso">
+        <span id="tActual">0:00</span>
+        <div class="pista" id="pista"><span id="relleno"></span></div>
+        <span id="tTotal">0:00</span>
+      </div>
+      <div class="controles">
+        <button id="anterior" aria-label="Canción anterior">
+          <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12 18 18V6z"/></svg>
+        </button>
+        <button id="atras" class="sec" aria-label="Retroceder 10 segundos">
+          <svg viewBox="0 0 24 24"><path d="M11 18V6l-8.5 6zm.5-6 8.5 6V6z"/></svg>
+        </button>
+        <button id="play" aria-label="Reproducir o pausar">
+          <svg class="ico-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          <svg class="ico-pausa" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+        </button>
+        <button id="adelante" class="sec" aria-label="Adelantar 10 segundos">
+          <svg viewBox="0 0 24 24"><path d="M4 18l8.5-6L4 6zm9-12v12l8.5-6z"/></svg>
+        </button>
+        <button id="siguiente" aria-label="Siguiente canción">
+          <svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- DERECHA: título grande y letra sincronizada -->
+  <section class="der">
+    <h1 id="titulo"></h1>
+    <div class="letra" id="letra"></div>
+  </section>
+</main>
+
+<script>
+/* =====================================================
+   CONFIGURACIÓN: tu lista de canciones
+   Cada canción usa canciones/N.mp3, N.lrc, N.srt y N.txt
+   Traducción (opcional): N.es.lrc o N.es.txt
+   Portada: si no pones una ruta, se busca sola
+   canciones/N.jpg / .jpeg / .png / .webp
+   ===================================================== */
+const crear = (n, title, artist, cover = "") => ({
+  n, title, artist, cover,
+  audio: `canciones/${n}.mp3`,
+  letras: { lrc: `canciones/${n}.lrc`, srt: `canciones/${n}.srt`, txt: `canciones/${n}.txt` }
+});
+
+const CANCIONES = [
+  crear(1, "Demolition Lovers", "My Chemical Romance"),
+  crear(2, "Your Face", "Wiap"),
+  crear(3, "The World Is Ugly", "My Chemical Romance"),
+  crear(4, "The Ghost Of You", "My Chemical Romance"),
+];
+
+let indice = 0;
+let LETRA = [];          // [segundo, texto]
+let fuenteLetra = "";    // "lrc" | "srt" | "txt"
+
+/* ---------- Referencias ---------- */
+const $ = id => document.getElementById(id);
+const app = $("app"), portada = $("portada"), letraBox = $("letra");
+const relleno = $("relleno"), pista = $("pista");
+const NUM_BARRAS = 40;
+
+/* Barras */
+for (let i = 0; i < NUM_BARRAS; i++) $("barras").appendChild(document.createElement("i"));
+const barras = [...$("barras").children];
+
+/* ---------- Portada (prueba varias extensiones; si ninguna existe, usa la de CSS) ---------- */
+const EXT_IMG = ["jpg", "jpeg", "png", "webp", "JPG", "JPEG", "PNG", "WEBP"];
+let tokenPortada = 0;
+
+function cargarPortada(s) {
+  const mi = ++tokenPortada;
+  portada.style.backgroundImage = "";
+  portada.classList.remove("con-imagen");
+  const candidatas = [...new Set([s.cover, ...EXT_IMG.map(e => `canciones/${s.n}.${e}`)].filter(Boolean))];
+
+  const probar = i => {
+    if (mi !== tokenPortada) return;                 // el usuario ya cambió de canción
+    if (i >= candidatas.length) {
+      console.warn(`No se encontró portada para "${s.title}". Probé:`, candidatas);
+      return;                                        // queda la portada CSS
+    }
+    const img = new Image();
+    img.onload = () => {
+      if (mi !== tokenPortada) return;
+      portada.style.backgroundImage = `url("${candidatas[i]}")`;
+      portada.classList.add("con-imagen");
+    };
+    img.onerror = () => probar(i + 1);
+    img.src = candidatas[i];
+  };
+  probar(0);
+}
+
+/* Letra */
+let lineas = [];
+let activa = -1;
+
+function dibujarLetra() {
+  letraBox.innerHTML = "";
+  LETRA.forEach(([t, txt]) => {
+    const p = document.createElement("p");
+    p.textContent = txt;
+    p.onclick = () => seek(t);
+    letraBox.appendChild(p);
+  });
+  lineas = [...letraBox.children];
+  activa = -1;
+  pintar();
+}
+
+/* ---------- Parsers de letra ---------- */
+const aSeg = (h, m, s) => (+h) * 3600 + (+m) * 60 + parseFloat(String(s).replace(",", "."));
+
+function parseLRC(txt) {
+  const out = [];
+  txt.split(/\r?\n/).forEach(l => {
+    const tiempos = [...l.matchAll(/\[(\d+):(\d+(?:[.,]\d+)?)\]/g)];
+    const texto = l.replace(/\[[^\]]*\]/g, "").trim();
+    if (!tiempos.length || !texto) return;
+    tiempos.forEach(m => out.push([aSeg(0, m[1], m[2]), texto]));
+  });
+  return out.sort((a, b) => a[0] - b[0]);
+}
+
+function parseSRT(txt) {
+  const out = [];
+  txt.replace(/\r/g, "").split(/\n\s*\n/).forEach(bloque => {
+    const ls = bloque.split("\n").map(s => s.trim()).filter(Boolean);
+    const i = ls.findIndex(l => l.includes("-->"));
+    if (i < 0) return;
+    const m = ls[i].match(/(\d+):(\d+):(\d+[.,]\d+)/);
+    const texto = ls.slice(i + 1).join(" ").replace(/<[^>]+>/g, "").trim();
+    if (m && texto) out.push([aSeg(m[1], m[2], m[3]), texto]);
+  });
+  return out;
+}
+
+function parseTXT(txt) {
+  const ls = txt.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const paso = (dur - 4) / ls.length;
+  return ls.map((l, i) => [2 + i * paso, l]);
+}
+
+let tokenLetra = 0;   // evita que una letra vieja pise a la de la canción actual
+async function cargarLetra() {
+  const mi = ++tokenLetra;
+  const letras = CANCIONES[indice].letras;
+  const orden = [["lrc", parseLRC], ["srt", parseSRT], ["txt", parseTXT]];
+  for (const [ext, parser] of orden) {
+    const ruta = letras[ext];
+    if (!ruta) continue;
+    try {
+      const r = await fetch(ruta);
+      if (mi !== tokenLetra) return;
+      if (!r.ok) continue;
+      const texto = await r.text();
+      if (mi !== tokenLetra) return;
+      const datos = parser(texto);
+      if (datos.length) {
+        LETRA = datos; fuenteLetra = ext;
+        dibujarLetra();
+        return;
+      }
+    } catch (e) { console.warn("No se pudo leer", ruta, e); }
+  }
+  if (mi === tokenLetra) letraBox.innerHTML = "<p>No se encontró la letra</p>";
+}
+
+/* ---------- Motor de audio ---------- */
+const DUR_DEMO = 40;
+let ctx, analyser, bus, audioEl, dur = DUR_DEMO;
+let off = 0, startAt = 0, sonando = false, modoDemo = true;
+
+function iniciar() {
+  ctx = new (window.AudioContext || window.webkitAudioContext)();
+  analyser = ctx.createAnalyser();
+  analyser.fftSize = 256;
+  analyser.smoothingTimeConstant = .78;
+  analyser.connect(ctx.destination);
+
+  // Un solo elemento de audio para todas las canciones (solo se conecta una vez)
+  audioEl = new Audio();
+  audioEl.crossOrigin = "anonymous";
+  ctx.createMediaElementSource(audioEl).connect(analyser);
+  audioEl.addEventListener("loadedmetadata", () => {
+    dur = audioEl.duration;
+    $("tTotal").textContent = fmt(dur);
+    if (fuenteLetra === "txt") cargarLetra();   // reparte el .txt con la duración real
+  });
+  audioEl.addEventListener("ended", () => {
+    if (indice < CANCIONES.length - 1) cargarCancion(indice + 1, true);
+    else terminar();
+  });
+}
+
+/* Melodía demo (solo si una canción no tiene audio) */
+function programar(desde) {
+  bus = ctx.createGain();
+  bus.gain.value = .55;
+  bus.connect(analyser);
+  const B = .625;
+  const acordes = [[220,261.6,329.6],[174.6,220,261.6],[261.6,329.6,392],[196,246.9,293.7]];
+  const bajos = [110,87.3,130.8,98];
+  const nota = (tipo, f, t, d, vol, hasta) => {
+    if (t + d < desde) return;
+    const T = startAt + Math.max(t - desde, 0);
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = tipo;
+    o.frequency.setValueAtTime(f, T);
+    if (hasta) o.frequency.exponentialRampToValueAtTime(hasta, T + d);
+    g.gain.setValueAtTime(.0001, T);
+    g.gain.linearRampToValueAtTime(vol, T + Math.min(.02, d / 2));
+    g.gain.exponentialRampToValueAtTime(.0001, T + d);
+    o.connect(g).connect(bus);
+    o.start(T); o.stop(T + d + .05);
+  };
+  for (let bar = 0; bar < 16; bar++) {
+    const c = acordes[bar % 4], t0 = bar * 4 * B;
+    c.forEach(f => nota("sine", f, t0, 4 * B, .05));
+    for (let b = 0; b < 4; b++) {
+      const t = t0 + b * B;
+      nota("triangle", c[b % 3] * 2, t, 1.1, .12);
+      nota("sine", bajos[bar % 4], t, B * .9, b % 2 ? 0 : .3);
+      if (bar > 0) nota("sine", 140, t, .25, .45, 40);
+      if (bar > 1) nota("square", 8000, t + B / 2, .04, .02);
+    }
+  }
+}
+function pararBus() { if (bus) { bus.disconnect(); bus = null; } }
+
+function ahora() {
+  if (!modoDemo) return audioEl.currentTime;
+  return off + (sonando ? ctx.currentTime - startAt : 0);
+}
+function reproducir() {
+  ctx.resume();
+  if (!modoDemo) audioEl.play().catch(e => console.warn("No se pudo reproducir", e));
+  else { startAt = ctx.currentTime; programar(off); }
+  sonando = true;
+  app.classList.add("reproduciendo");
+  portada.classList.add("sonando");
+}
+function pausar() {
+  if (!modoDemo) audioEl.pause();
+  else { off = ahora(); pararBus(); }
+  sonando = false;
+  app.classList.remove("reproduciendo");
+  portada.classList.remove("sonando");
+}
+function seek(t) {
+  t = Math.max(0, Math.min(t, dur - .1));
+  if (!modoDemo) audioEl.currentTime = t;
+  else {
+    off = t;
+    if (sonando) { pararBus(); startAt = ctx.currentTime; programar(off); }
+  }
+  pintar();
+}
+function terminar() { pausar(); off = 0; if (!modoDemo) audioEl.currentTime = 0; pintar(); }
+
+/* ---------- Cambio de canción ---------- */
+function cargarCancion(i, autoplay = false) {
+  pausar();
+  indice = (i + CANCIONES.length) % CANCIONES.length;
+  const s = CANCIONES[indice];
+
+  document.title = `${s.title} · ${s.artist}`;
+  $("titulo").textContent = $("tituloMini").textContent = s.title;
+  $("artista").textContent = s.artist;
+  $("contador").textContent = `${indice + 1} / ${CANCIONES.length}`;
+  cargarPortada(s);
+
+  // reiniciar estado
+  LETRA = []; lineas = []; fuenteLetra = ""; activa = -1;
+  letraBox.innerHTML = "";
+  letraBox.scrollTop = 0;
+  off = 0; dur = DUR_DEMO;
+
+  if (s.audio) {
+    modoDemo = false;
+    audioEl.src = s.audio;
+    audioEl.load();
+    $("tTotal").textContent = "0:00";
+  } else {
+    modoDemo = true;
+    audioEl.removeAttribute("src");
+    $("tTotal").textContent = fmt(dur);
+  }
+
+  cargarLetra();
+  pintar();
+  if (autoplay) reproducir();
+}
+const siguiente = () => cargarCancion(indice + 1, sonando);
+const anterior  = () => cargarCancion(indice - 1, sonando);
+
+/* ---------- Interfaz ---------- */
+const fmt = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+function pintar() {
+  const t = ahora() || 0;
+  relleno.style.width = Math.min(100, t / dur * 100) + "%";
+  $("tActual").textContent = fmt(t);
+  if (!lineas.length) return;
+
+  let idx = 0;
+  LETRA.forEach(([ti], i) => { if (t >= ti) idx = i; });
+  if (idx !== activa) {
+    activa = idx;
+    lineas.forEach((p, i) => {
+      p.classList.toggle("activa", i === idx);
+      p.classList.toggle("pasada", i < idx);
+    });
+    const p = lineas[idx];
+    letraBox.scrollTo({ top: p.offsetTop - letraBox.clientHeight / 2 + p.clientHeight / 2, behavior: "smooth" });
+  }
+}
+
+const datos = new Uint8Array(128);
+function bucle() {
+  if (modoDemo && sonando && ahora() >= DUR_DEMO) {
+    if (indice < CANCIONES.length - 1) cargarCancion(indice + 1, true);
+    else terminar();
+  }
+  pintar();
+  analyser.getByteFrequencyData(datos);
+  barras.forEach((b, i) => {
+    const bin = Math.floor(Math.pow(i / NUM_BARRAS, 1.7) * 60) + 1;
+    const v = sonando ? Math.pow(datos[bin] / 255, 1.25) : 0;
+    b.style.height = (6 + v * 94) + "%";
+  });
+  requestAnimationFrame(bucle);
+}
+
+/* Eventos */
+$("play").onclick = () => sonando ? pausar() : reproducir();
+$("atras").onclick = () => seek(ahora() - 10);
+$("adelante").onclick = () => seek(ahora() + 10);
+$("anterior").onclick = anterior;
+$("siguiente").onclick = siguiente;
+pista.onclick = e => {
+  const r = pista.getBoundingClientRect();
+  const girado = document.documentElement.classList.contains("girado");
+  seek((girado ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width) * dur);
+};
+document.addEventListener("keydown", e => {
+  if (e.code === "Space") { e.preventDefault(); $("play").click(); }
+  if (e.code === "ArrowRight" && e.shiftKey) siguiente();
+  if (e.code === "ArrowLeft" && e.shiftKey) anterior();
+});
+
+/* Estrellas: posiciones aleatorias en un lienzo de 2000x2000 px */
+(function () {
+  const gen = n => Array.from({ length: n }, () =>
+    `${Math.random() * 2000 | 0}px ${Math.random() * 2000 | 0}px #fff`).join(",");
+  const f = $("fondo");
+  f.style.setProperty("--s1", gen(700));
+  f.style.setProperty("--s2", gen(200));
+  f.style.setProperty("--s3", gen(100));
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches)
+    f.querySelectorAll("div").forEach(d => d.style.animation = "none");
+})();
+
+iniciar();
+cargarCancion(0, false);
+bucle();
+</script>
+<script>
+/* ========== EXTRAS: intro, pantalla que se rompe y traducción ========== */
+
+/* EDITA AQUÍ TU MENSAJE (cada texto entre comillas es un renglón) */
+const MENSAJE = [
+  "Hay canciones que me recuerdan a ti,",
+  "Son canciones que se dedican una sola vez en la vida, quiero dedicartelas a ti,",
+  "Te lo dedica alguien obsecionado contigo,"
+];
+const VELOCIDAD = 90;   // milisegundos entre letra y letra (más alto = más lento)
+
+(function () {
+  const estilo = document.createElement("style");
+  estilo.textContent = `
+    .letra p .trad{display:block;font-size:.58em;font-weight:400;font-style:italic;opacity:.75;margin-top:.2rem}
+    #intro{position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column;
+      align-items:center;justify-content:center;gap:2.5rem;padding:2rem;text-align:center}
+    #intro .mensaje{font:italic clamp(1.4rem,4vw,2.4rem)/1.6 Georgia,serif;color:#fff1dc;max-width:900px}
+    #intro .palabra{display:inline-block;white-space:nowrap}
+    #intro .c{display:inline-block;opacity:0;animation:formar 1.6s ease forwards}
+    @keyframes formar{from{opacity:0;transform:translate(var(--x),var(--y)) scale(1.8)}to{opacity:1;transform:none}}
+    #tocar{font-size:1.6rem;letter-spacing:.35em;padding:.8rem 1rem;border:0;border-radius:0;background:none;outline:none;
+      visibility:hidden;opacity:0;transition:opacity 1.5s,color .2s}
+    #tocar:focus-visible{outline:none;text-shadow:0 0 14px #ffb347}
+    #tocar.listo{visibility:visible;opacity:1}
+    #vidrio{position:fixed;inset:0;z-index:101}
+    html.movil #intro{gap:1rem;padding:1rem 2rem}
+    html.movil #intro .mensaje{font-size:calc(var(--corto) * .055);line-height:1.5}
+    html.movil #tocar{font-size:1.2rem}
+  `;
+  document.head.appendChild(estilo);
+
+  /* ---------- Traducción debajo de cada línea ----------
+     Solo aparece si existe canciones/N.es.lrc o canciones/N.es.txt */
+  async function traducir() {
+    const misLineas = lineas, letra = LETRA, n = CANCIONES[indice].n;
+    for (const ext of ["lrc", "txt"]) {
+      try {
+        const r = await fetch(`canciones/${n}.es.${ext}`);
+        if (!r.ok) continue;
+        const texto = await r.text();
+        if (misLineas !== lineas) return;          // ya cambió la canción
+        const es = ext === "lrc"
+          ? parseLRC(texto)
+          : texto.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        misLineas.forEach((p, i) => {
+          const t = ext === "lrc"
+            ? (es.find(([s]) => Math.abs(s - letra[i][0]) < .35) || [])[1]
+            : es[i];
+          if (!t || p.querySelector(".trad")) return;
+          const span = document.createElement("span");
+          span.className = "trad";
+          span.textContent = t;
+          p.appendChild(span);
+        });
+        activa = -1; pintar();                     // vuelve a centrar la línea
+        return;
+      } catch (e) { console.warn("No se pudo leer la traducción", e); }
+    }
+  }
+  const dibujarOriginal = dibujarLetra;
+  dibujarLetra = () => { dibujarOriginal(); traducir(); };
+  cargarLetra();
+
+  /* ---------- Intro en negro ---------- */
+  const intro = document.createElement("div");
+  intro.id = "intro";
+  intro.innerHTML = '<div class="mensaje"></div><button id="tocar">TOCAR</button>';
+  document.body.appendChild(intro);
+  const caja = intro.querySelector(".mensaje"), boton = intro.querySelector("#tocar");
+
+  let n = 0;
+  const azar = () => (Math.random() * 120 - 60) + "px";
+  MENSAJE.forEach(renglon => {
+    const div = document.createElement("div");
+    renglon.split(" ").forEach(palabra => {
+      const w = document.createElement("span");
+      w.className = "palabra";
+      [...palabra].forEach(letra => {
+        const c = document.createElement("span");
+        c.className = "c";
+        c.textContent = letra;
+        c.style.setProperty("--x", azar());
+        c.style.setProperty("--y", azar());
+        c.style.animationDelay = (600 + n++ * VELOCIDAD) + "ms";
+        w.appendChild(c);
+      });
+      div.append(w, " ");
+    });
+    caja.appendChild(div);
+  });
+  setTimeout(() => boton.classList.add("listo"), 600 + n * VELOCIDAD + 1600);
+
+  // Mientras está la intro, el teclado no controla el reproductor
+  const bloquear = e => e.stopPropagation();
+  window.addEventListener("keydown", bloquear, true);
+
+  /* ---------- Sonidos de cristal (generados, sin archivos) ---------- */
+  function sonidosCristal() {
+    const salida = ctx.createGain();
+    salida.gain.value = .8;
+    salida.connect(ctx.destination);
+    const base = ctx.currentTime + .03;
+    const blanco = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    blanco.getChannelData(0).forEach((_, i, d) => d[i] = Math.random() * 2 - 1);
+
+    const envolver = (fuente, t, dura, vol) => {
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(vol, base + t);
+      g.gain.exponentialRampToValueAtTime(.001, base + t + dura);
+      fuente.connect(g).connect(salida);
+      fuente.start(base + t);
+      fuente.stop(base + t + dura);
+    };
+    const ruido = (t, dura, vol, corte) => {
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), previo = ctx.createGain();
+      s.buffer = blanco; f.type = "highpass"; f.frequency.value = corte;
+      s.connect(f).connect(previo);
+      s.start(base + t); s.stop(base + t + dura);
+      previo.gain.setValueAtTime(vol, base + t);
+      previo.gain.exponentialRampToValueAtTime(.001, base + t + dura);
+      previo.connect(salida);
+    };
+    const tono = (t, dura, vol, frec, fin) => {
+      const o = ctx.createOscillator();
+      o.frequency.setValueAtTime(frec, base + t);
+      if (fin) o.frequency.exponentialRampToValueAtTime(fin, base + t + dura);
+      envolver(o, t, dura, vol);
+    };
+
+    // Tres crujidos, cada uno más fuerte
+    [0, .6, 1.15].forEach((t, i) => {
+      ruido(t, .18, .35 + i * .2, 2500);
+      for (let k = 0; k < 4 + i * 4; k++) ruido(t + Math.random() * .3, .025, .3, 4000);
+      tono(t, .25, .3 + i * .15, 160, 50);
+    });
+    // Estallido: golpe grave, explosión y vidrios cayendo
+    tono(1.8, 1.4, .9, 130, 28);
+    ruido(1.8, 1.3, .8, 1200);
+    for (let k = 0; k < 90; k++) {
+      const t = 1.8 + Math.pow(Math.random(), 1.8) * 1.8;
+      tono(t, .05 + Math.random() * .25, .03 + Math.random() * .09, 2000 + Math.random() * 6000);
+    }
+  }
+
+  /* En Android gira la pantalla de verdad (necesita pantalla completa) */
+  async function ponerHorizontal() {
+    const r = document.documentElement;
+    if (!esMovil || !r.requestFullscreen) return;
+    const girar = (async () => {
+      await r.requestFullscreen();
+      await screen.orientation.lock("landscape");
+    })().catch(() => {});
+    await Promise.race([girar, new Promise(ok => setTimeout(ok, 1200))]);
+    await new Promise(ok => setTimeout(ok, 600));   // espera a que termine de girar
+    acomodar();
+  }
+
+  /* ---------- Pantalla rompiéndose ---------- */
+  boton.addEventListener("click", async () => {
+    if (boton.disabled) return;
+    boton.disabled = true;
+    ctx.resume();
+    // Desbloquea el audio con el toque; la música entra justo en el estallido
+    audioEl.play().catch(() => {});
+    audioEl.pause();
+    await ponerHorizontal();
+    sonidosCristal();
+
+    const W = innerWidth, H = innerHeight, d = Math.min(devicePixelRatio || 1, 2);
+    const nuevoLienzo = () => {
+      const c = document.createElement("canvas");
+      c.width = W * d; c.height = H * d;
+      const g = c.getContext("2d");
+      g.scale(d, d);
+      return [c, g];
+    };
+
+    // "Foto" de la pantalla negra con el mensaje
+    const [foto, f] = nuevoLienzo();
+    f.fillStyle = "#000"; f.fillRect(0, 0, W, H);
+    f.fillStyle = "#fff1dc"; f.textBaseline = "middle"; f.textAlign = "center";
+    f.font = getComputedStyle(caja).font;
+    caja.querySelectorAll(".c").forEach(c => {
+      const r = c.getBoundingClientRect();
+      f.save();
+      f.translate(r.left + r.width / 2, r.top + r.height / 2);
+      if (document.documentElement.classList.contains("girado")) f.rotate(Math.PI / 2);
+      f.fillText(c.textContent, 0, 0);
+      f.restore();
+    });
+
+    const [vidrio, g] = nuevoLienzo();
+    vidrio.id = "vidrio";
+    vidrio.style.width = W + "px"; vidrio.style.height = H + "px";
+    const b = boton.getBoundingClientRect();
+    const cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+    const diag = Math.hypot(W, H);
+
+    // Pedazos en telaraña, con bordes quebrados
+    const RAYOS = 18, radios = [0, .04, .1, .19, .32, .52, .8, 1.35].map(k => k * diag);
+    const puntos = radios.map((r, i) => Array.from({ length: RAYOS }, (_, j) => {
+      const a = (j + (i ? Math.random() * .7 - .35 : 0)) / RAYOS * Math.PI * 2;
+      const rr = r * (.8 + Math.random() * .4);
+      return [cx + Math.cos(a) * rr, cy + Math.sin(a) * rr];
+    }));
+    const quiebre = (a, c) => {       // igual para los dos pedazos vecinos
+      const sx = a[0] + c[0], sy = a[1] + c[1];
+      const k = Math.sin(sx * 12.9 + sy * 78.2) * .12;
+      return [sx / 2 - (c[1] - a[1]) * k * (a[0] < c[0] ? 1 : -1),
+              sy / 2 + (c[0] - a[0]) * k * (a[0] < c[0] ? 1 : -1)];
+    };
+    const pedazos = [];
+    for (let i = 0; i < radios.length - 1; i++)
+      for (let j = 0; j < RAYOS; j++) {
+        const k = (j + 1) % RAYOS;
+        const e = [puntos[i][j], puntos[i + 1][j], puntos[i + 1][k], puntos[i][k]];
+        const p = e.flatMap((q, n) => [q, quiebre(q, e[(n + 1) % 4])]);
+        const xs = p.map(q => q[0]), ys = p.map(q => q[1]);
+        const x0 = Math.max(0, Math.min(...xs)), y0 = Math.max(0, Math.min(...ys));
+        const x = e.reduce((s, q) => s + q[0], 0) / 4, y = e.reduce((s, q) => s + q[1], 0) / 4;
+        pedazos.push({
+          p, x, y, x0, y0,
+          an: Math.min(W, Math.max(...xs)) - x0,
+          al: Math.min(H, Math.max(...ys)) - y0,
+          espera: i * 70 + Math.random() * 200,
+          fuerza: .25 + Math.random() * .7,
+          giro: Math.random() * 5 - 2.5,
+          zoom: Math.random() * 1.4
+        });
+      }
+
+    // Astillas que salen disparadas
+    const astillas = Array.from({ length: 160 }, () => {
+      const a = Math.random() * Math.PI * 2, v = 200 + Math.random() * 900;
+      return { vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 3 + Math.random() * 9 };
+    });
+
+    const trazo = q => {
+      g.beginPath();
+      q.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+      g.closePath();
+    };
+    const sacudir = (fuerza, ms) => document.body.animate(
+      Array.from({ length: 9 }, (_, i) => ({
+        translate: i === 8 ? "0 0" : `${(Math.random() - .5) * fuerza}px ${(Math.random() - .5) * fuerza}px`
+      })), { duration: ms });
+
+    document.documentElement.appendChild(vidrio);   // fuera del body para no girarse
+    g.drawImage(foto, 0, 0, W, H);
+    intro.remove();
+
+    const GOLPES = [[0, .12], [600, .33], [1150, 1.4]];   // [momento, alcance]
+    const ESTALLIDO = 1800, VUELO = 2400;
+    let golpe = 0, exploto = false;
+    const inicio = performance.now();
+
+    function cuadro(ms) {
+      const t = Math.max(0, ms - inicio);
+      g.clearRect(0, 0, W, H);
+
+      if (golpe < GOLPES.length && t >= GOLPES[golpe][0]) sacudir(12 + golpe++ * 14, 280);
+
+      if (t < ESTALLIDO) {                        // 1) tres golpes que agrietan
+        g.drawImage(foto, 0, 0, W, H);
+        let alcance = 0, antes = 0, edad = 0;
+        GOLPES.forEach(([cuando, r]) => {
+          if (t < cuando) return;
+          alcance = antes + (r - antes) * Math.min(1, (t - cuando) / 130);
+          antes = r; edad = t - cuando;
+        });
+        g.save();
+        g.beginPath(); g.arc(cx, cy, alcance * diag, 0, Math.PI * 2); g.clip();
+        g.lineJoin = "bevel";
+        [[9, "rgba(170,210,255,.18)"], [3.5, "rgba(200,225,255,.45)"], [1.2, "#fff"]].forEach(([ancho, color]) => {
+          g.lineWidth = ancho; g.strokeStyle = color;
+          pedazos.forEach(s => { trazo(s.p); g.stroke(); });
+        });
+        g.restore();
+        g.fillStyle = `rgba(255,255,255,${Math.max(0, .35 - edad / 500)})`;
+        g.fillRect(0, 0, W, H);
+      } else {                                    // 2) estallido
+        if (!exploto) {
+          exploto = true;
+          sacudir(60, 700);
+          reproducir();
+        }
+        const desde = t - ESTALLIDO;
+        let quedan = false;
+        pedazos.forEach(s => {
+          const k = Math.min(1, Math.max(0, (desde - s.espera) / VUELO));
+          if (k >= 1) return;
+          quedan = true;
+          const empuje = 1 - Math.pow(1 - k, 3);
+          const escala = 1 + s.zoom * empuje;     // algunos vuelan hacia ti
+          g.save();
+          g.globalAlpha = 1 - Math.pow(k, 3);
+          g.translate(s.x + (s.x - cx) * empuje * s.fuerza * 1.6,
+                      s.y + (s.y - cy) * empuje * s.fuerza + k * k * H * .9);
+          g.rotate(s.giro * k);
+          const volteo = Math.cos(k * s.giro * 2.5);
+          g.scale(escala * (Math.abs(volteo) < .08 ? .08 : volteo), escala);
+          g.translate(-s.x, -s.y);
+          trazo(s.p);
+          if (s.an > 0 && s.al > 0) {
+            g.save(); g.clip();
+            g.drawImage(foto, s.x0 * d, s.y0 * d, s.an * d, s.al * d, s.x0, s.y0, s.an, s.al);
+            g.fillStyle = `rgba(190,220,255,${.08 + .3 * Math.abs(Math.sin(k * 9 + s.giro))})`;
+            g.fill();
+            g.restore();
+          }
+          g.strokeStyle = "#dcebff"; g.lineWidth = 1.5; g.stroke();
+          g.restore();
+        });
+
+        const seg = desde / 1000;
+        if (seg < 1.8) {
+          g.fillStyle = `rgba(235,245,255,${1 - seg / 1.8})`;
+          astillas.forEach(a => {
+            const x = cx + a.vx * seg, y = cy + a.vy * seg + 600 * seg * seg;
+            g.beginPath();
+            g.moveTo(x, y - a.t); g.lineTo(x + a.t / 2, y + a.t / 3); g.lineTo(x - a.t / 3, y + a.t / 2);
+            g.fill();
+          });
+        }
+        g.fillStyle = `rgba(255,255,255,${Math.max(0, 1 - desde / 350)})`;   // destello
+        g.fillRect(0, 0, W, H);
+
+        if (!quedan) {
+          vidrio.remove();
+          window.removeEventListener("keydown", bloquear, true);
+          return;
+        }
+      }
+      requestAnimationFrame(cuadro);
+    }
+    requestAnimationFrame(cuadro);
+  });
+})();
+</script>
+</body>
+</html>
